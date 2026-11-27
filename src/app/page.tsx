@@ -17,7 +17,7 @@ export default function Home() {
       </main>
       <footer className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-sm text-white/50 sm:flex-row">
-          <Logo className="scale-90" />
+          <Logo className="!h-9 opacity-80" />
           <p>© 2026 RoJha Solutions. Websites · Apps · Maintenance.</p>
         </div>
       </footer>

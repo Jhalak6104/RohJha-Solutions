@@ -22,7 +22,7 @@ export function Nav() {
     >
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
         <a href="#" aria-label="RoJha Solutions home">
-          <Logo />
+          <Logo priority />
         </a>
         <div className="flex items-center gap-8">
           <div className="hidden gap-8 text-sm tracking-[0.2em] text-white/70 uppercase md:flex">
