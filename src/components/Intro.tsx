@@ -1,163 +1,277 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-type Phase = "write" | "merge" | "laptop" | "solutions";
+type Phase = "fly" | "impact" | "merge" | "laptop" | "solutions";
 
-// When each phase starts (ms) and when the intro hands over to the site.
+// Timing. Names reach the middle at FLY_DELAY + FLY_TIME seconds.
+const FLY_DELAY = 0.3;
+const FLY_TIME = 0.75;
+const IMPACT_AT = (FLY_DELAY + FLY_TIME) * 1000;
 const TIMELINE: [Phase, number][] = [
-  ["merge", 2000],
-  ["laptop", 2700],
-  ["solutions", 3500],
+  ["impact", IMPACT_AT],
+  ["merge", IMPACT_AT + 650],
+  ["laptop", IMPACT_AT + 1500],
+  ["solutions", IMPACT_AT + 2300],
 ];
-const FINISH_AT = 5000;
+const FINISH_AT = IMPACT_AT + 3800;
 
-/** Reveals a word left-to-right like a marker writing it, with a little wobble. */
-function Scribble({
-  children,
-  delay,
-  duration = 0.45,
-  className = "",
-  exitTo,
-}: {
-  children: ReactNode;
-  delay: number;
-  duration?: number;
-  className?: string;
-  exitTo?: { y: number; rotate: number; x?: number };
-}) {
+const GLYPHS = "01<>/{}#$%&*+=?ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+/** Text that decodes from random glyphs into the real word by `settleMs`. */
+function Scramble({ text, settleMs }: { text: string; settleMs: number }) {
+  const [out, setOut] = useState(text);
+  useEffect(() => {
+    const start = performance.now();
+    const id = setInterval(() => {
+      const t = performance.now() - start;
+      if (t >= settleMs) {
+        setOut(text);
+        clearInterval(id);
+        return;
+      }
+      // Letters lock in left-to-right over the last 40% of the run.
+      const locked = Math.floor(Math.max(0, (t - settleMs * 0.6) / (settleMs * 0.4)) * text.length);
+      setOut(
+        text
+          .split("")
+          .map((c, i) => (i < locked ? c : GLYPHS[(Math.random() * GLYPHS.length) | 0]))
+          .join(""),
+      );
+    }, 45);
+    return () => clearInterval(id);
+  }, [text, settleMs]);
+  return <>{out}</>;
+}
+
+const shatter: Variants = {
+  fall: { transition: { staggerChildren: 0.06 } },
+};
+const shard: Variants = {
+  fall: (i: number) => ({
+    y: "110vh",
+    x: (i % 2 ? 1 : -1) * (20 + i * 14),
+    rotate: (i % 2 ? 1 : -1) * (90 + i * 50),
+    opacity: [1, 1, 0],
+    transition: { duration: 1.1, ease: [0.55, 0, 1, 0.45] },
+  }),
+};
+
+/** Letters that break apart and drop with gravity when removed. */
+function Falling({ text, className }: { text: string; className: string }) {
   return (
-    <motion.span
-      layout
-      className={`inline-block ${className}`}
-      initial={{ clipPath: "inset(-20% 100% -20% 0)", rotate: -4 }}
-      animate={{ clipPath: "inset(-20% -5% -20% 0)", rotate: 0 }}
-      exit={exitTo ? { ...exitTo, opacity: 0, transition: { duration: 0.6, ease: "easeIn" } } : undefined}
-      transition={{
-        clipPath: { duration, delay, ease: "easeOut" },
-        rotate: { duration: duration + 0.3, delay, type: "spring", stiffness: 300, damping: 8 },
-        layout: { type: "spring", stiffness: 220, damping: 20 },
-      }}
-    >
-      {children}
+    <motion.span variants={shatter} exit="fall" className={`inline-flex ${className}`}>
+      {text.split("").map((c, i) => (
+        <motion.span key={i} custom={i} variants={shard} className="inline-block">
+          {c}
+        </motion.span>
+      ))}
     </motion.span>
   );
 }
 
-function Sparkle({ className, delay }: { className: string; delay: number }) {
+/** Flash, shockwave and sparks at the point where the names collide. */
+function ImpactFX() {
   return (
-    <motion.svg
-      viewBox="0 0 24 24"
-      className={`absolute text-brand ${className}`}
-      initial={{ scale: 0, rotate: -90 }}
-      animate={{ scale: 1, rotate: 0 }}
-      transition={{ delay, type: "spring", stiffness: 260, damping: 12 }}
-      aria-hidden="true"
-    >
-      <motion.path
-        d="M12 1 C13 8 16 11 23 12 C16 13 13 16 12 23 C11 16 8 13 1 12 C8 11 11 8 12 1Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-        initial={{ pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ delay, duration: 0.5 }}
+    <span className="pointer-events-none relative size-0 self-center" aria-hidden="true">
+      <motion.span
+        className="absolute -left-2 -top-2 size-4 rounded-full border-2 border-brand"
+        initial={{ scale: 0, opacity: 1 }}
+        animate={{ scale: 40, opacity: 0 }}
+        transition={{ duration: 0.9, ease: "easeOut" }}
       />
-    </motion.svg>
+      <motion.span
+        className="absolute -left-2 -top-2 size-4 rounded-full border border-white"
+        initial={{ scale: 0, opacity: 0.8 }}
+        animate={{ scale: 22, opacity: 0 }}
+        transition={{ duration: 0.7, delay: 0.08, ease: "easeOut" }}
+      />
+      <motion.span
+        className="absolute -left-10 -top-24 h-48 w-20 rounded-full bg-white blur-xl"
+        initial={{ opacity: 0.9, scaleY: 1.4 }}
+        animate={{ opacity: 0, scaleY: 0.2 }}
+        transition={{ duration: 0.45 }}
+      />
+      {Array.from({ length: 18 }, (_, i) => {
+        const angle = (i / 18) * 360 + (i % 3) * 7;
+        const dist = 90 + ((i * 37) % 120);
+        return (
+          <span key={i} className="absolute left-0 top-0" style={{ transform: `rotate(${angle}deg)` }}>
+            <motion.span
+              className={`absolute -top-px left-0 block h-0.5 w-6 origin-left rounded-full ${i % 3 ? "bg-brand" : "bg-white"}`}
+              initial={{ x: 0, scaleX: 1.6, opacity: 1 }}
+              animate={{ x: dist, scaleX: 0, opacity: 0 }}
+              transition={{ duration: 0.65, ease: [0.2, 0.8, 0.3, 1] }}
+            />
+          </span>
+        );
+      })}
+    </span>
   );
 }
 
-/** A loose hand-drawn doodle in the background corners. */
-function Squiggle({ d, className, delay }: { d: string; className: string; delay: number }) {
+const STATUS: Record<Phase, string> = {
+  fly: "> establishing link_",
+  impact: "> collision detected!",
+  merge: "> merging modules: ro + jha",
+  laptop: "> compiling build…",
+  solutions: "> deploy complete ✓",
+};
+
+function Hud({ phase }: { phase: Phase }) {
+  const corner = "absolute size-6 border-brand/70";
   return (
-    <svg viewBox="0 0 200 200" className={`absolute ${className}`} aria-hidden="true">
-      <motion.path
-        d={d}
-        fill="none"
-        stroke="#ff1f1f"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        initial={{ pathLength: 0, opacity: 0 }}
-        animate={{ pathLength: 1, opacity: 0.55 }}
-        transition={{ delay, duration: 1.2, ease: "easeInOut" }}
-      />
-    </svg>
+    <div className="pointer-events-none absolute inset-4 font-mono text-[10px] tracking-widest text-white/45 uppercase sm:inset-8 sm:text-xs">
+      <span className={`${corner} left-0 top-0 border-l-2 border-t-2`} />
+      <span className={`${corner} right-0 top-0 border-r-2 border-t-2`} />
+      <span className={`${corner} bottom-0 left-0 border-b-2 border-l-2`} />
+      <span className={`${corner} bottom-0 right-0 border-b-2 border-r-2`} />
+
+      <div className="absolute left-8 top-1 sm:left-10">rojha.solutions // boot</div>
+      <div className="absolute right-8 top-1 flex items-center gap-2 sm:right-10">
+        <span className="blink size-1.5 rounded-full bg-brand" /> live
+      </div>
+
+      <div className="absolute bottom-1 left-8 right-8 sm:left-10 sm:right-auto sm:w-80">
+        <motion.p
+          key={phase}
+          initial={{ opacity: 0, x: -6 }}
+          animate={{ opacity: 1, x: 0 }}
+          className={`mb-2 normal-case ${phase === "impact" ? "text-brand" : "text-white/70"}`}
+        >
+          {STATUS[phase]}
+        </motion.p>
+        <div className="h-0.5 w-full overflow-hidden bg-white/10">
+          <motion.div
+            className="h-full origin-left bg-brand shadow-[0_0_10px_#ff1f1f]"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: FINISH_AT / 1000, ease: "linear" }}
+          />
+        </div>
+      </div>
+    </div>
   );
 }
 
-function DoodleLaptop() {
+function NeonLaptop() {
   const draw = (delay: number, duration = 0.5) => ({
     initial: { pathLength: 0 },
     animate: { pathLength: 1 },
     transition: { delay, duration, ease: "easeInOut" as const },
   });
+  const lines = [
+    { y: 46, w: 70, c: "#ff1f1f" },
+    { y: 60, w: 110, c: "#ffffff" },
+    { y: 74, w: 90, c: "#ffffff" },
+    { y: 88, w: 60, c: "#ff1f1f" },
+  ];
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 30, scale: 0.8 }}
+      initial={{ opacity: 0, y: 30, scale: 0.85 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 200, damping: 16 }}
-      className="relative w-[min(70vw,260px)] [perspective:700px]"
+      className="relative w-[min(66vw,250px)] drop-shadow-[0_0_14px_rgba(255,31,31,0.55)] [perspective:700px]"
     >
-      {/* Lid: flips open from the hinge */}
+      {/* Lid flips open from the hinge */}
       <motion.div
         initial={{ rotateX: -95 }}
         animate={{ rotateX: 0 }}
-        transition={{ delay: 0.45, type: "spring", stiffness: 140, damping: 11 }}
+        transition={{ delay: 0.4, type: "spring", stiffness: 140, damping: 12 }}
         style={{ transformOrigin: "50% 100%" }}
-        className="relative"
       >
         <svg viewBox="0 0 220 140" className="w-full overflow-visible" aria-hidden="true">
-          <defs>
-            <radialGradient id="screenGlow" cx="50%" cy="60%" r="70%">
-              <stop offset="0" stopColor="#ff1f1f" stopOpacity="0.9" />
-              <stop offset="1" stopColor="#ff1f1f" stopOpacity="0.05" />
-            </radialGradient>
-          </defs>
           <motion.rect
-            x="22" y="8" width="176" height="126" rx="10"
-            fill="url(#screenGlow)"
+            x="22"
+            y="8"
+            width="176"
+            height="126"
+            rx="8"
+            fill="#120304"
             initial={{ opacity: 0 }}
-            animate={{ opacity: [0, 1, 0.75, 1] }}
-            transition={{ delay: 0.8, duration: 0.6 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.6 }}
           />
           <motion.path
-            d="M24 134 L21 14 Q21 7 29 7 L191 6 Q199 6 199 14 L197 134"
-            fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"
-            {...draw(0.1, 0.6)}
+            d="M22 134 V16 Q22 8 30 8 H190 Q198 8 198 16 V134"
+            fill="none"
+            stroke="#ff1f1f"
+            strokeWidth="3"
+            strokeLinejoin="round"
+            {...draw(0.05, 0.6)}
           />
-          <motion.text
-            x="110" y="84" textAnchor="middle"
-            fill="#fff" fontSize="34"
-            fontFamily="var(--font-marker), cursive"
-            initial={{ opacity: 0, scale: 0.5 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 1, type: "spring", stiffness: 300, damping: 10 }}
-            style={{ transformOrigin: "110px 74px" }}
-          >
-            {"</>"}
-          </motion.text>
+          <text x="34" y="28" fill="#ff1f1f" fontSize="9" fontFamily="var(--font-jbmono), monospace">
+            rojha.sh
+          </text>
+          {lines.map((l, i) => (
+            <motion.rect
+              key={l.y}
+              x="34"
+              y={l.y}
+              height="5"
+              rx="2.5"
+              fill={l.c}
+              opacity={l.c === "#ffffff" ? 0.7 : 1}
+              initial={{ width: 0 }}
+              animate={{ width: l.w }}
+              transition={{ delay: 0.75 + i * 0.12, duration: 0.3 }}
+            />
+          ))}
+          <motion.rect
+            x="34"
+            y="102"
+            width="7"
+            height="12"
+            fill="#fff"
+            animate={{ opacity: [1, 0, 1] }}
+            transition={{ duration: 0.8, repeat: Infinity, times: [0, 0.5, 1], ease: "linear" }}
+          />
         </svg>
       </motion.div>
       {/* Base */}
-      <svg viewBox="0 0 220 26" className="-mt-1 w-full overflow-visible" aria-hidden="true">
+      <svg viewBox="0 0 220 22" className="-mt-px w-full overflow-visible" aria-hidden="true">
         <motion.path
-          d="M4 4 L216 3 Q219 4 214 12 Q210 20 200 21 L20 22 Q9 21 6 13 Q2 5 4 4 Z"
-          fill="#141414" stroke="#fff" strokeWidth="4" strokeLinejoin="round"
+          d="M2 3 H218 L208 18 Q206 20 202 20 H18 Q14 20 12 18 Z"
+          fill="#0d0d0d"
+          stroke="#ff1f1f"
+          strokeWidth="3"
+          strokeLinejoin="round"
           {...draw(0, 0.5)}
         />
-        <motion.path d="M92 8 Q110 11 128 8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" {...draw(0.35, 0.3)} />
+        <motion.path d="M94 6 H126" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" {...draw(0.35, 0.25)} />
       </svg>
     </motion.div>
   );
 }
 
+/** Fly in fast from one side, hit, recoil a touch, settle. dir 1 = from the left. */
+function flyIn(dir: 1 | -1) {
+  const total = FLY_TIME + 0.35;
+  return {
+    initial: { x: `${-dir * 70}vw`, skewX: dir * -18, filter: "blur(10px)" },
+    animate: {
+      x: [`${-dir * 70}vw`, "0vw", `${-dir * 1.5}vw`, "0vw"],
+      skewX: [dir * -18, dir * -18, dir * 6, 0],
+      filter: ["blur(10px)", "blur(2px)", "blur(0px)", "blur(0px)"],
+    },
+    transition: {
+      duration: total,
+      delay: FLY_DELAY,
+      times: [0, FLY_TIME / total, 0.85, 1],
+      ease: [[0.6, 0, 1, 0.6] as const, "easeOut" as const, "easeInOut" as const],
+      ...layoutSpring,
+    },
+  };
+}
+
+const layoutSpring = { layout: { type: "spring" as const, stiffness: 260, damping: 22 } };
+
 function Intro({ onFinish }: { onFinish: () => void }) {
-  const [phase, setPhase] = useState<Phase>("write");
-  const merged = phase !== "write";
+  const [phase, setPhase] = useState<Phase>("fly");
+  const impact = phase === "impact";
+  const merged = phase !== "fly" && !impact;
   const showLaptop = phase === "laptop" || phase === "solutions";
 
   useEffect(() => {
@@ -173,109 +287,108 @@ function Intro({ onFinish }: { onFinish: () => void }) {
     };
   }, [onFinish]);
 
-  const fall = (x: number, rotate: number) => ({ y: 220, x, rotate });
-
   return (
     <motion.div
       id="intro"
       role="presentation"
       className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-ink"
-      exit={{ y: "-100%", transition: { duration: 0.85, ease: [0.7, 0, 0.2, 1] } }}
+      initial={{ clipPath: "inset(0 0 0% 0)" }}
+      exit={{ clipPath: "inset(0 0 100% 0)", transition: { duration: 0.8, ease: [0.7, 0, 0.2, 1] } }}
     >
       <div className="bg-grid absolute inset-0" />
+      <div className="scanlines pointer-events-none absolute inset-0" />
       <motion.div
-        className="absolute left-1/2 top-1/2 h-[420px] w-[720px] max-w-[120vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/20 blur-[110px]"
-        animate={{ scale: [1, 1.15, 1] }}
-        transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+        className="absolute left-1/2 top-1/2 h-[380px] w-[720px] max-w-[120vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand/20 blur-[110px]"
+        animate={{ opacity: impact ? 1 : 0.6, scale: impact ? 1.3 : 1 }}
+        transition={{ duration: 0.4 }}
       />
+      {/* Full-screen impact flash */}
+      <AnimatePresence>
+        {impact && (
+          <motion.div
+            className="pointer-events-none absolute inset-0 bg-brand mix-blend-screen"
+            initial={{ opacity: 0.45 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 0.5 }}
+          />
+        )}
+      </AnimatePresence>
 
-      <Squiggle className="left-[4%] top-[8%] w-24 sm:w-36" delay={0.3} d="M20 120 C 40 40, 90 40, 80 100 S 140 160, 170 60" />
-      <Squiggle className="bottom-[8%] right-[5%] w-24 sm:w-36" delay={0.6} d="M30 40 L 60 90 L 90 40 L 120 90 L 150 40 L 180 90" />
-      <Squiggle className="bottom-[12%] left-[8%] w-16 sm:w-24" delay={0.9} d="M100 30 A 60 60 0 1 0 101 30" />
-      <Squiggle className="right-[10%] top-[12%] w-16 sm:w-24" delay={1.1} d="M40 100 L 160 100 M 130 70 L 160 100 L 130 130" />
+      <Hud phase={phase} />
 
-      <div className="relative flex flex-col items-center">
-        {/* Names → RoJha */}
-        <motion.div
-          layout
-          transition={{ layout: { type: "spring", stiffness: 220, damping: 20 } }}
-          className="font-doodle relative flex items-baseline whitespace-nowrap text-[clamp(2.6rem,10vw,6.5rem)] leading-none"
+      {/* Screen shake on impact */}
+      <motion.div
+        animate={impact ? { x: [0, -14, 12, -8, 6, -3, 0], y: [0, 6, -8, 5, -3, 2, 0] } : { x: 0, y: 0 }}
+        transition={{ duration: 0.45 }}
+        className="relative flex flex-col items-center"
+      >
+        {/* "RohanJhalak" must fit the width, so the merged "RoJha" grows more on phones. */}
+        <div
+          className={`transition-transform duration-700 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+            merged ? "scale-[1.7] sm:scale-125" : ""
+          }`}
         >
-          <Sparkle className="-left-6 -top-6 size-6 sm:-left-10 sm:size-9" delay={0.9} />
-          <Sparkle className="-right-5 -top-8 size-5 sm:-right-8 sm:size-7" delay={1.7} />
+          <motion.div
+            layout
+            transition={layoutSpring}
+            className={`font-tech relative flex items-baseline whitespace-nowrap text-[clamp(1.9rem,8vw,6rem)] leading-none font-black tracking-tight ${impact ? "glitch" : ""}`}
+          >
+            {/* ROHAN, from the left */}
+            <motion.div layout className="flex" {...flyIn(1)}>
+              <motion.span layout transition={layoutSpring} className="text-white">
+                <Scramble text="Ro" settleMs={IMPACT_AT} />
+              </motion.span>
+              <AnimatePresence mode="popLayout">
+                {!merged && <Falling key="han" text="han" className="text-white" />}
+              </AnimatePresence>
+            </motion.div>
 
-          <Scribble delay={0.15} duration={0.3} className="text-white">Ro</Scribble>
-          <AnimatePresence mode="popLayout">
-            {!merged && (
-              <Scribble key="han" delay={0.45} className="text-white" exitTo={fall(-30, -35)}>
-                han
-              </Scribble>
-            )}
-          </AnimatePresence>
-          <AnimatePresence mode="popLayout">
-            {!merged && (
-              <Scribble key="plus" delay={0.95} duration={0.2} className="mx-[0.25em] text-[0.6em] text-white/50" exitTo={{ y: -40, rotate: 180 }}>
-                +
-              </Scribble>
-            )}
-          </AnimatePresence>
-          <Scribble delay={1.15} duration={0.3} className="text-brand">Jha</Scribble>
-          <AnimatePresence mode="popLayout">
-            {!merged && (
-              <Scribble key="lak" delay={1.45} className="text-brand" exitTo={fall(30, 40)}>
-                lak
-              </Scribble>
-            )}
-          </AnimatePresence>
+            <AnimatePresence>{impact && <ImpactFX key="fx" />}</AnimatePresence>
 
-          {/* Hand-drawn underline */}
-          <svg viewBox="0 0 300 20" preserveAspectRatio="none" className="absolute -bottom-3 left-0 h-4 w-full overflow-visible" aria-hidden="true">
-            <motion.path
-              key={merged ? "u2" : "u1"}
-              d="M4 12 C 60 2, 120 18, 180 8 S 270 6, 296 12"
-              fill="none"
-              stroke="#ff1f1f"
-              strokeWidth="5"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ delay: merged ? 0.35 : 1.6, duration: 0.4 }}
-            />
-          </svg>
-        </motion.div>
+            {/* JHALAK, from the right */}
+            <motion.div layout className="flex" {...flyIn(-1)}>
+              <motion.span
+                layout
+                transition={layoutSpring}
+                className="text-brand [text-shadow:0_0_30px_rgba(255,31,31,0.6)]"
+              >
+                <Scramble text="Jha" settleMs={IMPACT_AT} />
+              </motion.span>
+              <AnimatePresence mode="popLayout">
+                {!merged && <Falling key="lak" text="lak" className="text-brand" />}
+              </AnimatePresence>
+            </motion.div>
+          </motion.div>
+        </div>
 
-        {/* SOLUTIONS, popping out of the laptop screen */}
-        <div className="mt-8 flex h-[1.5em] text-[clamp(0.95rem,3.2vw,1.6rem)] font-semibold tracking-[0.45em] text-white">
+        {/* SOLUTIONS, popping out of the laptop */}
+        <div className="mt-10 flex h-[1.5em] font-mono text-[clamp(0.9rem,3vw,1.4rem)] font-bold tracking-[0.5em] text-white">
           {phase === "solutions" &&
             "SOLUTIONS".split("").map((ch, i) => (
               <motion.span
                 key={i}
-                initial={{ y: 110, opacity: 0, scale: 0.2, rotate: (i % 2 ? 1 : -1) * 40 }}
-                animate={{ y: 0, opacity: 1, scale: 1, rotate: 0 }}
-                transition={{ delay: i * 0.06, type: "spring", stiffness: 260, damping: 13 }}
-                className="inline-block [text-shadow:0_0_18px_#ff1f1f]"
+                initial={{ y: 110, opacity: 0, scale: 0.2 }}
+                animate={{ y: 0, opacity: 1, scale: 1 }}
+                transition={{ delay: i * 0.05, type: "spring", stiffness: 280, damping: 15 }}
+                className="inline-block [text-shadow:0_0_16px_#ff1f1f]"
               >
                 {ch}
               </motion.span>
             ))}
         </div>
 
-        <div className="mt-6 flex h-[min(50vw,190px)] items-start justify-center">
-          {showLaptop && <DoodleLaptop />}
+        <div className="mt-6 flex h-[min(48vw,180px)] items-start justify-center">
+          {showLaptop && <NeonLaptop />}
         </div>
-      </div>
+      </motion.div>
 
       <button
         type="button"
         onClick={onFinish}
-        className="font-doodle absolute bottom-6 right-6 rounded-full border border-white/20 px-4 py-1.5 text-sm text-white/60 transition hover:border-brand hover:text-white"
+        className="absolute bottom-16 right-6 rounded border border-white/20 bg-black/40 px-3 py-1.5 font-mono text-xs tracking-widest text-white/60 uppercase transition hover:border-brand hover:text-white sm:bottom-14 sm:right-12"
       >
-        skip →
+        skip ▸
       </button>
-
-      {/* Glowing red edge that trails the curtain as it lifts */}
-      <div className="absolute inset-x-0 bottom-0 h-1 bg-brand shadow-[0_0_30px_6px_#ff1f1f]" />
     </motion.div>
   );
 }

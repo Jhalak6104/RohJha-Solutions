@@ -3,7 +3,8 @@
 @theme inline {
   --font-sans: var(--font-inter), system-ui, sans-serif;
   --font-display: var(--font-sora), system-ui, sans-serif;
-  --font-doodle: var(--font-marker), cursive;
+  --font-tech: var(--font-orbitron), var(--font-sora), sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, monospace;
   --color-brand: #ff1f1f;
   --color-brand-dark: #b30000;
   --color-ink: #050505;
@@ -75,6 +76,28 @@ body {
   z-index: -1;
   border-radius: inherit;
   background: #0b0b0b;
+}
+
+/* Intro: CRT scanlines + RGB-split glitch on impact */
+.scanlines {
+  background: repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px);
+}
+@keyframes glitch {
+  0%, 100% { text-shadow: none; transform: translate(0); }
+  15% { text-shadow: -4px 0 #ff1f1f, 4px 0 #00e5ff; transform: translate(-3px, 1px); }
+  30% { text-shadow: 3px 0 #ff1f1f, -3px 0 #00e5ff; transform: translate(3px, -2px); }
+  45% { text-shadow: -2px 0 #ff1f1f, 2px 0 #00e5ff; transform: translate(-1px, 2px); }
+  60% { text-shadow: 2px 0 #ff1f1f, -2px 0 #00e5ff; transform: translate(2px, 0); }
+  80% { text-shadow: -1px 0 #ff1f1f, 1px 0 #00e5ff; transform: translate(0, -1px); }
+}
+.glitch {
+  animation: glitch 0.55s steps(1) 1;
+}
+@keyframes blink {
+  50% { opacity: 0; }
+}
+.blink {
+  animation: blink 1s steps(1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

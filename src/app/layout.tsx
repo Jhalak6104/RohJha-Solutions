@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Permanent_Marker, Sora } from "next/font/google";
+import { Inter, JetBrains_Mono, Orbitron, Sora } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const sora = Sora({ variable: "--font-sora", subsets: ["latin"], weight: ["400", "600", "700", "800"] });
-const marker = Permanent_Marker({ variable: "--font-marker", subsets: ["latin"], weight: "400" });
+const orbitron = Orbitron({ variable: "--font-orbitron", subsets: ["latin"], weight: ["700", "900"] });
+const mono = JetBrains_Mono({ variable: "--font-jbmono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "RoJha Solutions — Websites, Android & iOS Apps, Site Fixes",
@@ -21,7 +22,7 @@ export const viewport: Viewport = { themeColor: "#050505" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${sora.variable} ${marker.variable} antialiased`}>
+    <html lang="en" className={`${inter.variable} ${sora.variable} ${orbitron.variable} ${mono.variable} antialiased`}>
       <body>{children}</body>
     </html>
   );
