@@ -1,6 +1,7 @@
 import { MotionConfig } from "motion/react";
 import { Contact, Marquee } from "@/components/Contact";
 import { Hero } from "@/components/Hero";
+import { IntroGate } from "@/components/Intro";
 import { Logo } from "@/components/Logo";
 import { Nav } from "@/components/Nav";
 import { Services } from "@/components/Services";
@@ -8,6 +9,7 @@ import { Services } from "@/components/Services";
 export default function Home() {
   return (
     <MotionConfig reducedMotion="user">
+      <IntroGate>
       <Nav />
       <main>
         <Hero />
@@ -21,6 +23,7 @@ export default function Home() {
           <p>© 2026 RoJha Solutions. Websites · Apps · Maintenance.</p>
         </div>
       </footer>
+      </IntroGate>
     </MotionConfig>
   );
 }
